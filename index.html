@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Konsep Email Penagihan Koperasi</title>
+    <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const App = () => {
+            const [debtors, setDebtors] = React.useState([]);
+            const [selectedDebtor, setSelectedDebtor] = React.useState(null);
+            const [loading, setLoading] = React.useState(true);
+            const [statusMessage, setStatusMessage] = React.useState(null);
+
+            const apiUrl = "https://script.google.com/macros/s/AKfycbxpMtr57C-ft7ZAOOSHBt8Y-u7qEshnThvA4ZnXRa2UJUp7-Pn4CBqk48u51w7Vudc5UQ/exec?action=api";
+
+            React.useEffect(() => {
+                fetch(apiUrl, { redirect: 'follow' })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error(`HTTP error status: ${response.status}`);
+                        }
+                        return response.json();
+                    })
+                    .then(result => {
+                        if (result.status === 'success') {
+                            setDebtors(result.data);
+                            if (result.data.length > 0) {
+                                setSelectedDebtor(result.data[0]);
+                            } else {
+                                setStatusMessage({ type: 'error', text: 'Data kosong. Pastikan kolom P terisi angka pada Sheet Anda.' });
+                            }
+                        } else {
+                            setStatusMessage({ type: 'error', text: 'Gagal membaca sheet: ' + result.message });
+                        }
+                        setLoading(false);
+                    })
+                    .catch(error => {
+                        console.warn("Menggunakan data simulasi karena masalah koneksi API di layar pratinjau:", error.message);
+                        
+                        setStatusMessage({ 
+                            type: 'error', 
+                            text: 'Peringatan: Menampilkan data simulasi. Buka aplikasi ini melalui GitHub Pages untuk memuat data asli.' 
+                        });
+                        
+                        const mockFallbackData = [
+                            { id: 1, nama: "WEDYA VUSPITA SARI (Simulasi)", site: "KM 73", nrp: "13030001", simpananWajib: "100.000", sukarela: "0", tagihanPokok: "1.766.667", denda: "0", totalPending: "1.766.667", keterangan: "Gagal April 2026", email: "wedya@example.com" },
+                            { id: 2, nama: "AHMAD RIYADI (Simulasi)", site: "KM 73", nrp: "12090007", simpananWajib: "100.000", sukarela: "50.000", tagihanPokok: "50.084.159", denda: "0", totalPending: "50.134.159", keterangan: "Sisa pendingan", email: "ahmad@example.com" }
+                        ];
+                        
+                        setDebtors(mockFallbackData);
+                        setSelectedDebtor(mockFallbackData[0]);
+                        setLoading(false);
+                    });
+            }, []);
+
+            const currentMonth = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"][new Date().getMonth()];
+            const currentYear = new Date().getFullYear();
+
+            const generateEmailText = (debtor) => {
+                return `Kepada Yth Bapak/Ibu ${debtor.nama}
+NRP: ${debtor.nrp} | Site: ${debtor.site}
+
+Berdasarkan laporan payroll koperasi, pendebetan rekening Anda untuk bulan ${currentMonth} ${currentYear} gagal karena saldo tidak mencukupi. 
+
+Berikut rincian tagihan Anda:
+1. Simpanan Wajib: Rp ${debtor.simpananWajib}
+2. Simpanan Sukarela: Rp ${debtor.sukarela}
+3. Tagihan Pokok: Rp ${debtor.tagihanPokok}
+4. Denda Administrasi: Rp ${debtor.denda}
+5. Total Pendingan: Rp ${debtor.totalPending}
+
+Anda wajib melakukan pembayaran paling lambat tanggal 30 ${currentMonth} ${currentYear}. 
+
+Berikut cara penyelesaian kewajiban Anda:
+1. Transfer tagihan Anda ke Bank Mandiri No. Rekening 0310098896775 Atas Nama Karyawan Adaro Karya.
+2. Kirim bukti transfer ke WhatsApp admin Koperasi di nomor 082152386718.
+3. Admin akan memverifikasi dan memperbarui status tagihan Anda menjadi lunas.
+
+Keuntungan menyelesaikan tagihan tepat waktu:
+Seluruh akses layanan anggota Anda di koperasi akan segera kami buka kembali setelah Anda menyelesaikan kewajiban pembayaran.
+
+Konsekuensi jika gagal bayar melewati batas waktu:
+1. Pengenaan denda administrasi 1.5 persen per bulan dari pokok tunggakan.
+2. Pemblokiran seluruh layanan koperasi.
+3. Pemanggilan pertemuan formal oleh Pengurus Koperasi untuk klarifikasi.
+4. Eskalasi resmi ke HR dan Atasan. Perusahaan dapat memberikan tindakan disiplin sesuai Pasal 58 Ayat 1 poin 21 jika masalah pinjaman ini berlarut.
+
+Segera hubungi kami melalui nomor WhatsApp di atas untuk konfirmasi pembayaran atau diskusi lebih lanjut. Terima kasih atas kerja sama Anda.
+
+Hormat kami,
+Pengurus Koperasi Karyawan Adaro Karya Mandiri`;
+            };
+
+            const handleCopyText = () => {
+                if (!selectedDebtor) return;
+                
+                const textToCopy = generateEmailText(selectedDebtor);
+                const textArea = document.createElement("textarea");
+                textArea.value = textToCopy;
+                document.body.appendChild(textArea);
+                textArea.select();
+                try {
+                    document.execCommand('copy');
+                    setStatusMessage({ type: 'success', text: 'Teks email berhasil disalin. Silakan paste di Gmail.' });
+                } catch (err) {
+                    setStatusMessage({ type: 'error', text: 'Gagal menyalin teks. Silakan blok teks secara manual lalu copy.' });
+                }
+                document.body.removeChild(textArea);
+
+                setTimeout(() => {
+                    setStatusMessage(null);
+                }, 3000);
+            };
+
+            if (loading) {
+                return <div className="flex justify-center items-center h-screen text-xl font-semibold text-gray-600">Memuat Data Anggota...</div>;
+            }
+
+            return (
+                <div className="max-w-6xl mx-auto p-4 md:p-6">
+                    <header className="mb-6 flex justify-between items-center bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+                        <div>
+                            <h1 className="text-2xl font-bold text-gray-800">Generator Konsep Email</h1>
+                            <p className="text-gray-500 text-sm">Pilih anggota dan salin narasi untuk dikirim manual</p>
+                        </div>
+                        <div className="bg-blue-100 text-blue-800 px-4 py-2 rounded-lg font-medium">
+                            Total Kasus: {debtors.length}
+                        </div>
+                    </header>
+
+                    {statusMessage && !selectedDebtor && (
+                        <div className={`p-4 mb-6 rounded-xl text-sm font-medium ${statusMessage.type === 'error' ? 'bg-red-100 text-red-800 border border-red-200' : 'bg-blue-100 text-blue-800'}`}>
+                            <i className="fas fa-exclamation-circle mr-2"></i>
+                            {statusMessage.text}
+                        </div>
+                    )}
+
+                    <div className="flex flex-col md:flex-row gap-6">
+                        <div className="w-full md:w-1/3 bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col h-[75vh]">
+                            <div className="bg-gray-50 p-4 border-b border-gray-200 font-semibold text-gray-700">
+                                Daftar Anggota Bermasalah
+                            </div>
+                            <div className="overflow-y-auto flex-1 p-2 space-y-1">
+                                {debtors.length > 0 ? debtors.map(debtor => (
+                                    <button 
+                                        key={debtor.id}
+                                        onClick={() => {
+                                            setSelectedDebtor(debtor);
+                                            setStatusMessage(null);
+                                        }}
+                                        className={`w-full text-left p-3 rounded-lg transition border ${selectedDebtor && selectedDebtor.id === debtor.id ? 'bg-blue-50 border-blue-300 shadow-sm' : 'border-transparent hover:bg-gray-50 hover:border-gray-200'}`}
+                                    >
+                                        <div className="font-medium text-gray-800 truncate">{debtor.nama}</div>
+                                        <div className="text-xs text-gray-500 mt-1 flex justify-between">
+                                            <span>{debtor.nrp}</span>
+                                            <span className="font-semibold text-red-600">Rp {debtor.totalPending}</span>
+                                        </div>
+                                    </button>
+                                )) : (
+                                    <div className="p-4 text-sm text-gray-500 text-center">Tidak ada data anggota.</div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="w-full md:w-2/3 flex flex-col gap-4">
+                            {selectedDebtor ? (
+                                <React.Fragment>
+                                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                        <div>
+                                            <div className="text-sm text-gray-500 mb-1">Email Tujuan (salin ke To:)</div>
+                                            <div className="font-medium bg-gray-100 px-3 py-1 rounded inline-block select-all">
+                                                {selectedDebtor.email || "Email tidak tersedia"}
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div className="text-sm text-gray-500 mb-1">Subjek Email (salin ke Subject:)</div>
+                                            <div className="font-medium bg-gray-100 px-3 py-1 rounded inline-block select-all">
+                                                Pemberitahuan Gagal Debet dan Penyelesaian Kewajiban Koperasi Bulan {currentMonth} {currentYear}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-full flex-1 overflow-hidden">
+                                        <div className="p-4 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+                                            <div className="font-semibold text-gray-700">Isi Email</div>
+                                            <button 
+                                                onClick={handleCopyText}
+                                                className="px-4 py-2 rounded-lg font-medium text-white transition flex items-center gap-2 bg-blue-600 hover:bg-blue-700 shadow-sm"
+                                            >
+                                                <i className="fas fa-copy"></i>
+                                                Salin Isi Email
+                                            </button>
+                                        </div>
+
+                                        {statusMessage && (
+                                            <div className={`p-3 mx-4 mt-4 rounded-lg text-sm font-medium text-center ${statusMessage.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                                                {statusMessage.text}
+                                            </div>
+                                        )}
+
+                                        <div className="p-6 overflow-y-auto flex-1 bg-gray-50">
+                                            <textarea 
+                                                readOnly
+                                                className="w-full h-full min-h-[400px] p-4 border border-gray-300 rounded-lg bg-white resize-none focus:outline-none focus:ring-2 focus:ring-blue-500 font-sans text-gray-800 leading-relaxed"
+                                                value={generateEmailText(selectedDebtor)}
+                                            ></textarea>
+                                        </div>
+                                    </div>
+                                </React.Fragment>
+                            ) : (
+                                <div className="bg-white rounded-xl shadow-sm border border-gray-200 flex-1 flex items-center justify-center text-gray-400">
+                                    Pilih anggota di panel kiri untuk memunculkan teks email.
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
