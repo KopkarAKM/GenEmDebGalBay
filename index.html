@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Konsep Email Penagihan Koperasi</title>
+    <!-- Memuat React, Tailwind, dan Ikon FontAwesome -->
     <script src="https://unpkg.com/react@17/umd/react.production.min.js"></script>
     <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js"></script>
     <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
@@ -23,6 +24,21 @@
             const apiUrl = "https://script.google.com/macros/s/AKfycbxpMtr57C-ft7ZAOOSHBt8Y-u7qEshnThvA4ZnXRa2UJUp7-Pn4CBqk48u51w7Vudc5UQ/exec?action=api";
 
             React.useEffect(() => {
+                const loadMockData = (reason, isWarning = true) => {
+                    console.warn("Log Sistem:", reason);
+                    setStatusMessage({ 
+                        type: isWarning ? 'warning' : 'error', 
+                        text: reason
+                    });
+                    const mockFallbackData = [
+                        { id: 2, nama: "AHMAD RIYADI (Data Simulasi)", site: "KM 73", nrp: "12090007", simpananWajib: "100.000", sukarela: "50.000", tagihanPokok: "50.084.159", denda: "0", totalPending: "50.134.159", keterangan: "Sisa pendingan", email: "ahmad@example.com" },
+                        { id: 1, nama: "WEDYA VUSPITA SARI (Data Simulasi)", site: "KM 73", nrp: "13030001", simpananWajib: "100.000", sukarela: "0", tagihanPokok: "1.766.667", denda: "0", totalPending: "1.766.667", keterangan: "Gagal April 2026", email: "wedya@example.com" }
+                    ];
+                    setDebtors(mockFallbackData);
+                    setSelectedDebtor(mockFallbackData[0]);
+                    setLoading(false);
+                };
+
                 fetch(apiUrl, { redirect: 'follow' })
                     .then(response => {
                         if (!response.ok) {
@@ -32,33 +48,28 @@
                     })
                     .then(result => {
                         if (result.status === 'success') {
-                            setDebtors(result.data);
-                            if (result.data.length > 0) {
-                                setSelectedDebtor(result.data[0]);
+                            if (result.data && result.data.length > 0) {
+                                // 🚀 FITUR BARU: Sorting dari Tunggakan Terbesar ke Terkecil
+                                const sortedData = result.data.sort((a, b) => {
+                                    // Bersihkan titik format uang agar bisa dihitung sebagai angka matematika
+                                    const nilaiA = parseInt(String(a.totalPending).replace(/[^0-9]/g, ''), 10) || 0;
+                                    const nilaiB = parseInt(String(b.totalPending).replace(/[^0-9]/g, ''), 10) || 0;
+                                    return nilaiB - nilaiA; // Urutan Descending (Terbesar di atas)
+                                });
+
+                                setDebtors(sortedData);
+                                setSelectedDebtor(sortedData[0]);
+                                setStatusMessage({ type: 'success', text: `Berhasil memuat ${sortedData.length} data anggota dan diurutkan berdasarkan tagihan terbesar.` });
+                                setLoading(false);
                             } else {
-                                setStatusMessage({ type: 'error', text: 'Data kosong. Pastikan kolom P terisi angka pada Sheet Anda.' });
+                                loadMockData('Terhubung ke Google Sheet, tapi jumlah data = 0. Pastikan tidak semua nilai bernilai Rp 0. (Menampilkan data simulasi)', true);
                             }
                         } else {
-                            setStatusMessage({ type: 'error', text: 'Gagal membaca sheet: ' + result.message });
+                            loadMockData('Gagal membaca sheet: ' + result.message, false);
                         }
-                        setLoading(false);
                     })
                     .catch(error => {
-                        console.warn("Menggunakan data simulasi karena masalah koneksi API di layar pratinjau:", error.message);
-                        
-                        setStatusMessage({ 
-                            type: 'error', 
-                            text: 'Peringatan: Menampilkan data simulasi. Buka aplikasi ini melalui GitHub Pages untuk memuat data asli.' 
-                        });
-                        
-                        const mockFallbackData = [
-                            { id: 1, nama: "WEDYA VUSPITA SARI (Simulasi)", site: "KM 73", nrp: "13030001", simpananWajib: "100.000", sukarela: "0", tagihanPokok: "1.766.667", denda: "0", totalPending: "1.766.667", keterangan: "Gagal April 2026", email: "wedya@example.com" },
-                            { id: 2, nama: "AHMAD RIYADI (Simulasi)", site: "KM 73", nrp: "12090007", simpananWajib: "100.000", sukarela: "50.000", tagihanPokok: "50.084.159", denda: "0", totalPending: "50.134.159", keterangan: "Sisa pendingan", email: "ahmad@example.com" }
-                        ];
-                        
-                        setDebtors(mockFallbackData);
-                        setSelectedDebtor(mockFallbackData[0]);
-                        setLoading(false);
+                        loadMockData('Koneksi terblokir. Pastikan web tidak dibuka langsung dari file lokal jika menggunakan API. (Menampilkan data simulasi)', false);
                     });
             }, []);
 
@@ -66,38 +77,94 @@
             const currentYear = new Date().getFullYear();
 
             const generateEmailText = (debtor) => {
-                return `Kepada Yth Bapak/Ibu ${debtor.nama}
-NRP: ${debtor.nrp} | Site: ${debtor.site}
+                return `Kepada Yth.
+Bapak/Ibu ${debtor.nama}
+NRP: ${debtor.nrp}
+Jabatan / Departemen: [Jabatan / Departemen]
+Unit Kerja / Site: ${debtor.site}
+Di Tempat
 
-Berdasarkan laporan payroll koperasi, pendebetan rekening Anda untuk bulan ${currentMonth} ${currentYear} gagal karena saldo tidak mencukupi. 
+Tembusan Yth.
+1. Bapak/Ibu [Nama Atasan Langsung] – [Jabatan Atasan] (Sebagai Laporan Pembinaan)
+2. Tim Industrial Relations & HR Site PT Adaro Indonesia / Mitra Kerja (Sebagai Fasilitator)
+3. Dewan Pengawas Koperasi Karyawan
 
-Berikut rincian tagihan Anda:
-1. Simpanan Wajib: Rp ${debtor.simpananWajib}
-2. Simpanan Sukarela: Rp ${debtor.sukarela}
-3. Tagihan Pokok: Rp ${debtor.tagihanPokok}
-4. Denda Administrasi: Rp ${debtor.denda}
-5. Total Pendingan: Rp ${debtor.totalPending}
+---
 
-Anda wajib melakukan pembayaran paling lambat tanggal 30 ${currentMonth} ${currentYear}. 
+Dengan hormat,
 
-Berikut cara penyelesaian kewajiban Anda:
-1. Transfer tagihan Anda ke Bank Mandiri No. Rekening 0310098896775 Atas Nama Karyawan Adaro Karya.
-2. Kirim bukti transfer ke WhatsApp admin Koperasi di nomor 082152386718.
-3. Admin akan memverifikasi dan memperbarui status tagihan Anda menjadi lunas.
+Sehubungan dengan hasil rekonsiliasi berkala pemotongan payroll dan pengawasan kredit melalui sistem SIPEKAT (Sistem Pengawasan Kredit Terpadu) Koperasi Karyawan Adaro Karya Mandiri periode ${currentMonth} ${currentYear}, kami menginformasikan bahwa kewajiban angsuran pinjaman atas nama Bapak/Ibu tercatat mengalami kendala pembayaran berturut-turut dengan ringkasan status sebagai berikut:
 
-Keuntungan menyelesaikan tagihan tepat waktu:
-Seluruh akses layanan anggota Anda di koperasi akan segera kami buka kembali setelah Anda menyelesaikan kewajiban pembayaran.
+* Sisa Pokok Pinjaman Keseluruhan: Rp ${debtor.tagihanPokok}
 
-Konsekuensi jika gagal bayar melewati batas waktu:
-1. Pengenaan denda administrasi 1.5 persen per bulan dari pokok tunggakan.
-2. Pemblokiran seluruh layanan koperasi.
-3. Pemanggilan pertemuan formal oleh Pengurus Koperasi untuk klarifikasi.
-4. Eskalasi resmi ke HR dan Atasan. Perusahaan dapat memberikan tindakan disiplin sesuai Pasal 58 Ayat 1 poin 21 jika masalah pinjaman ini berlarut.
+Sebagai bentuk tata kelola perkoperasian yang akuntabel dan transparan, kami menyertakan Atasan Langsung dan Manajemen HR Site dalam korespondensi ini guna memfasilitasi pembinaan kekaryawanan serta memastikan proses penyelesaian berjalan sesuai dengan tata tertib kerja yang berlaku di lingkungan Perusahaan.
 
-Segera hubungi kami melalui nomor WhatsApp di atas untuk konfirmasi pembayaran atau diskusi lebih lanjut. Terima kasih atas kerja sama Anda.
+---
+
+⚖️ LANDASAN HUKUM, REGULASI & KETENTUAN PKB YANG BERLAKU
+
+Perlu kami tegaskan bahwa pengelolaan perkreditan dan hak penagihan oleh Pengurus Koperasi berlandaskan pada ketentuan hukum yang sah dan mengikat:
+
+1. Perjanjian Kerja Bersama (PKB) PT Adaro Indonesia Periode 2026–2028 (Pasal 58 Ayat 20):
+   Menetapkan sebagai bentuk pelanggaran tata tertib dan disiplin kerja apabila: "Pekerja tidak membayar tunggakan atas: (i) pinjaman dari bank, (ii) pinjaman online, (iii) kartu kredit, atau (iv) pinjaman dari pihak lainnya sehingga menyebabkan pihak pemberi pinjaman (termasuk debt collector) mendatangi perusahaan untuk melakukan penagihan kepada pekerja yang bersangkutan."
+2. Undang-Undang RI No. 25 Tahun 1992 tentang Perkoperasian (Pasal 19 & Pasal 30):
+   Anggota wajib menaati ketentuan AD/ART dan melunasi kewajiban pinjaman. Pengurus memiliki legitimasi hukum untuk mengamankan dan menagih hak kekayaan bersama anggota koperasi.
+3. Peraturan Menteri Koperasi dan UKM RI No. 8 Tahun 2023 tentang Tata Kelola Simpan Pinjam:
+   Mewajibkan Koperasi menerapkan manajemen risiko kualitas aktiva produktif (KAP) serta menindaklanjuti debitur dengan status kolektibilitas Kurang Lancar, Diragukan, hingga Macet.
+4. Peraturan Pemerintah (PP) No. 36 Tahun 2021 tentang Pengupahan jo. UU Ketenagakerjaan:
+   Pemotongan upah untuk kewajiban koperasi sah berdasarkan Surat Kuasa Potong Gaji yang telah ditandatangani pekerja. Kegagalan debet payroll tidak menghapuskan kewajiban perdata pekerja melunasi hutangnya.
+5. Kitab Undang-Undang Hukum Perdata (KUHPerdata) Pasal 1131 & Pasal 1425–1435:
+   Seluruh kebendaan debitur menjadi jaminan perikatan hutang, dan Koperasi berhak secara hukum melakukan perjumpaan hutang (offsetting) terhadap saldo Simpanan Sukarela yang dimiliki.
+
+---
+
+📌 PETUNJUK TINDAK LANJUT & PILIHAN SKEMA PENYELESAIAN
+
+Pengurus Koperasi tetap mengedepankan asas kekeluargaan dan membuka 3 (tiga) pilihan skema penyelesaian yang dapat Bapak/Ibu pilih sebelum dilakukan eskalasi sanksi lebih lanjut:
+
+* Opsi A (Pelunasan Transfer Manual):
+  Melakukan pembayaran pelunasan tagihan tertunda sebesar Rp ${debtor.totalPending} paling lambat tanggal [Hari, Tanggal Bulan Tahun] ke rekening resmi:
+  * Bank Tujuan: Bank Mandiri
+  * Nomor Rekening: 0310098896775
+  * Atas Nama: Karyawan Adaro Karya
+  * (Wajib melampirkan bukti transfer balasan pada email ini atau konfirmasi via WhatsApp Admin: 0821-5238-6718).
+
+* Opsi B (Perjumpaan Hutang / Offset Simpanan Sukarela):
+  Mengajukan permohonan tertulis pemotongan saldo Simpanan Sukarela yang tersimpan di Koperasi untuk melunasi pendingan pinjaman tanpa mengganggu penghasilan bulanan. (Saldo Sukarela Anda saat ini: Rp ${debtor.sukarela})
+
+* Opsi C (Pengajuan Restrukturisasi Hutang / Penyesuaian Angsuran):
+  Bagi Bapak/Ibu yang mengalami kendala likuiditas finansial berkelanjutan, Pengurus membuka opsi Restrukturisasi Pinjaman dengan ketentuan:
+  1. Pengajuan perpanjangan jangka waktu pinjaman (rescheduling tenor).
+  2. Penurunan nominal potongan angsuran bulanan agar sesuai dengan batas maksimal pemotongan upah/take home pay (maks. 50% sesuai PP No. 36/2021).
+  3. Penandatanganan Surat Perjanjian Adendum / Restrukturisasi Hutang Baru bermeterai bersama Pengurus Koperasi.
+  * (Pengajuan restrukturisasi dapat dilakukan dengan membalas email ini atau menghubungi Hotline Pengurus paling lambat tanggal: [Hari, Tanggal Bulan Tahun]).
+
+---
+
+⚠️ KONSEKUENSI APABILA TIDAK DIINDAHKAN
+
+Apabila sampai dengan batas waktu yang ditentukan di atas Bapak/Ibu tidak melakukan penyelesaian melalui salah satu opsi (A, B, atau C), tidak memberikan konfirmasi balasan, atau tidak menunjukkan itikad baik, maka Pengurus akan mengambil langkah lanjutan:
+1. Pembekuan hak pinjaman dan seluruh fasilitas keanggotaan koperasi.
+2. Penerbitan Surat Peringatan Resmi (SP Keras) yang tercatat dalam riwayat kekaryawanan.
+3. Penyerahan rekomendasi penegakan sanksi disiplin kerja kepada Manajemen Human Resources sesuai Pasal 58 Ayat (20) PKB PT Adaro Indonesia.
+4. Pemotongan langsung sisa kewajiban pinjaman dari uang kompensasi / pesangon (Exit Clearance) apabila terjadi pengakhiran hubungan kerja (PHK/Resign/Pensiun).
+
+Kami sangat mengharapkan itikad baik dan kerja sama dari Bapak/Ibu agar permasalahan ini dapat diselesaikan dengan baik tanpa mengganggu kenyamanan kerja dan reputasi profesional Bapak/Ibu.
+
+Atas perhatian, waktu, dan kerja samanya, kami ucapkan terima kasih.
+
+---
 
 Hormat kami,
-Pengurus Koperasi Karyawan Adaro Karya Mandiri`;
+Pengurus Koperasi Karyawan Adaro Karya Mandiri
+(Badan Hukum No: 2128/BH/IX Tanggal 31 Juli 1995)
+
+Ageng Prasongko (Ketua / N.A: 41087)
+Alhamdi Rasyid (Sekretaris / N.A: 41554)
+
+📞 Hotline Pengurus & Admin: 0821-5238-6718
+✉️ Email Resmi: kopkar.adaro@gmail.com
+🏢 Sekretariat: Jl. Jend. A. Yani Komp. Swadharma Jalur II Blok Mawar RT IV, Kel. Mabuun, Murung Pudak, Tabalong, Kalsel.`;
             };
 
             const handleCopyText = () => {
@@ -137,9 +204,17 @@ Pengurus Koperasi Karyawan Adaro Karya Mandiri`;
                         </div>
                     </header>
 
-                    {statusMessage && !selectedDebtor && (
-                        <div className={`p-4 mb-6 rounded-xl text-sm font-medium ${statusMessage.type === 'error' ? 'bg-red-100 text-red-800 border border-red-200' : 'bg-blue-100 text-blue-800'}`}>
-                            <i className="fas fa-exclamation-circle mr-2"></i>
+                    {statusMessage && (
+                        <div className={`p-4 mb-6 rounded-xl text-sm font-medium flex items-center shadow-sm
+                            ${statusMessage.type === 'error' ? 'bg-red-50 text-red-700 border border-red-200' : ''}
+                            ${statusMessage.type === 'warning' ? 'bg-amber-50 text-amber-700 border border-amber-200' : ''}
+                            ${statusMessage.type === 'success' ? 'bg-green-50 text-green-700 border border-green-200' : ''}
+                        `}>
+                            <i className={`fas mr-3 text-lg
+                                ${statusMessage.type === 'error' ? 'fa-exclamation-circle text-red-500' : ''}
+                                ${statusMessage.type === 'warning' ? 'fa-exclamation-triangle text-amber-500' : ''}
+                                ${statusMessage.type === 'success' ? 'fa-check-circle text-green-500' : ''}
+                            `}></i>
                             {statusMessage.text}
                         </div>
                     )}
@@ -183,8 +258,8 @@ Pengurus Koperasi Karyawan Adaro Karya Mandiri`;
                                         </div>
                                         <div>
                                             <div className="text-sm text-gray-500 mb-1">Subjek Email (salin ke Subject:)</div>
-                                            <div className="font-medium bg-gray-100 px-3 py-1 rounded inline-block select-all">
-                                                Pemberitahuan Gagal Debet dan Penyelesaian Kewajiban Koperasi Bulan {currentMonth} {currentYear}
+                                            <div className="font-medium bg-gray-100 px-3 py-1 rounded inline-block select-all text-sm">
+                                                [STRICTLY CONFIDENTIAL] Pemberitahuan Resmi Penanganan Kewajiban Pinjaman & Opsi Restrukturisasi - {selectedDebtor.nrp} - {selectedDebtor.nama}
                                             </div>
                                         </div>
                                     </div>
@@ -200,12 +275,6 @@ Pengurus Koperasi Karyawan Adaro Karya Mandiri`;
                                                 Salin Isi Email
                                             </button>
                                         </div>
-
-                                        {statusMessage && (
-                                            <div className={`p-3 mx-4 mt-4 rounded-lg text-sm font-medium text-center ${statusMessage.type === 'success' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                                                {statusMessage.text}
-                                            </div>
-                                        )}
 
                                         <div className="p-6 overflow-y-auto flex-1 bg-gray-50">
                                             <textarea 
